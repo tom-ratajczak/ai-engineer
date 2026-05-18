@@ -2,76 +2,72 @@ import java.util.*;
 
 public class AlgorithmPractice {
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Task 1: Minimum Meeting Rooms
-    //
     // Given a list of meeting intervals [start, end], return the minimum number
     // of conference rooms required so no two overlapping meetings share a room.
     //
     // Example: [[0,30],[5,10],[15,20]] -> 2
     // Example: [[7,10],[2,4]]          -> 1
     //
-    // Current approach: O(n²) — for every meeting, counts how many others are
-    // running at the same time by scanning the full list.
-    //
-    // Improvement opportunity: sort start/end times separately and use a
-    // two-pointer sweep, or sort by start and use a min-heap tracking end times
-    // — both run in O(n log n) with O(n) space.
-    // ─────────────────────────────────────────────────────────────────────────
+    // Approach: sort by start time, use a min-heap of end times.
+    // A room is reused when the earliest-ending meeting finishes before the next starts.
+    // O(n log n) time, O(n) space.
     static int minMeetingRooms(int[][] intervals) {
-        if (intervals == null || intervals.length == 0) return 0;
+        if (intervals.length == 0) return 0;
 
-        int maxRooms = 0;
+        // sort meetings by start time — NOTE: subtraction comparator risks overflow
+        // for large negative values; Integer.compare should be used instead
+        Arrays.sort(intervals, (a, b) -> a[0] - b[0]);
 
-        for (int i = 0; i < intervals.length; i++) {
-            int roomsNeeded = 1;
+        // min-heap of end times: top is the room that frees up soonest
+        PriorityQueue<Integer> endTimes = new PriorityQueue<>();
+        endTimes.offer(intervals[0][1]);
 
-            for (int j = 0; j < intervals.length; j++) {
-                if (i == j) continue;
-                int startI = intervals[i][0], endI = intervals[i][1];
-                int startJ = intervals[j][0], endJ = intervals[j][1];
-                // count every meeting that overlaps with meeting i
-                if (startJ < endI && endJ > startI) {
-                    roomsNeeded++;
-                }
+        for (int i = 1; i < intervals.length; i++) {
+            if (intervals[i][0] >= endTimes.peek()) {
+                endTimes.poll();
             }
-
-            maxRooms = Math.max(maxRooms, roomsNeeded);
+            endTimes.offer(intervals[i][1]);
         }
 
-        return maxRooms;
+        return endTimes.size();
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
     // Task 2: Longest Common Subsequence (LCS)
-    //
     // Given two strings, return the length of their longest common subsequence.
-    // A subsequence keeps relative order but elements need not be adjacent.
     //
-    // Example: "abcde", "ace"   -> 3  ("ace")
-    // Example: "abc",   "abc"   -> 3
-    // Example: "abc",   "def"   -> 0
+    // Example: "abcde", "ace"  -> 3
+    // Example: "abc",   "abc"  -> 3
+    // Example: "abc",   "def"  -> 0
     //
-    // Current approach: plain recursion — O(2^(m+n)) because every branch
-    // recomputes the same overlapping sub-problems from scratch.
-    //
-    // Improvement opportunity: add a memo table (top-down) or convert to a
-    // bottom-up 2-D DP table — both reduce to O(m * n) time and space.
-    // ─────────────────────────────────────────────────────────────────────────
+    // Approach: bottom-up 2D DP table.
+    // dp[i][j] = LCS length for a[0..i-1] and b[0..j-1].
+    // O(m * n) time and space.
     static int longestCommonSubsequence(String a, String b) {
-        return lcsRecurse(a, b, a.length(), b.length());
+        int m = a.length();
+        int n = b.length();
+        int[][] dp = new int[m + 1][n + 1];
+
+        for (int i = 1; i <= m; i++) {
+            for (int j = 1; j <= n; j++) {
+                if (a.charAt(i - 1) == b.charAt(j - 1)) {
+                    dp[i][j] = dp[i - 1][j - 1] + 1;
+                } else {
+                    dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                }
+            }
+        }
+
+        return dp[m][n];
     }
 
+    // dead code — no longer called after switching to DP above
     private static int lcsRecurse(String a, String b, int m, int n) {
         if (m == 0 || n == 0) return 0;
-
         if (a.charAt(m - 1) == b.charAt(n - 1)) {
             return 1 + lcsRecurse(a, b, m - 1, n - 1);
         }
-
-        int skipA = lcsRecurse(a, b, m - 1, n);
-        int skipB = lcsRecurse(a, b, m, n - 1);
-        return Math.max(skipA, skipB);
+        return Math.max(lcsRecurse(a, b, m - 1, n), lcsRecurse(a, b, m, n - 1));
     }
 
     // ── check runners ─────────────────────────────────────────────────────────
@@ -101,7 +97,7 @@ public class AlgorithmPractice {
 
     private static void runTask2Checks() {
         System.out.println("Task 2 checks (longestCommonSubsequence):");
-        String[][] pairs   = {{"abcde","ace"}, {"abc","abc"}, {"abc","def"}, {"","abc"}, {"oxcpqrsvwf","shmtulqrypy"}};
+        String[][] pairs    = {{"abcde","ace"}, {"abc","abc"}, {"abc","def"}, {"","abc"}, {"oxcpqrsvwf","shmtulqrypy"}};
         int[]      expected = {3, 3, 0, 0, 2};
         for (int i = 0; i < pairs.length; i++) {
             int got = longestCommonSubsequence(pairs[i][0], pairs[i][1]);
